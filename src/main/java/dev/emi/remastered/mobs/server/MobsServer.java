@@ -24,6 +24,12 @@ import net.minecraft.world.biome.SpawnSettings;
  */
 public final class MobsServer {
 
+	/** The encoded batches and their row count, built once per server registries and data pack load. */
+	private record Encoded(int rows, List<byte[]> batches) {
+	}
+
+	private static final SyncCache<Encoded> ENCODED = new SyncCache<>();
+
 	private MobsServer() {
 	}
 
@@ -37,12 +43,21 @@ public final class MobsServer {
 		if (!ServerPlayNetworking.canSend(player, MobSpawnsPayload.TYPE)) {
 			return;
 		}
-		List<SpawnRow> rows = collect(player.server.getRegistryManager());
-		List<byte[]> batches = SpawnWire.encode(rows, SpawnWire.ROWS_PER_BATCH);
+		// nothing in the rows depends on the player, so all players get the same bytes; a new payload per send
+		Encoded encoded = ENCODED.get(player.server.getRegistryManager(), player.server.getReloadableRegistries(), () -> {
+			List<SpawnRow> rows = collect(player.server.getRegistryManager());
+			return new Encoded(rows.size(), List.copyOf(SpawnWire.encode(rows, SpawnWire.ROWS_PER_BATCH)));
+		});
+		List<byte[]> batches = encoded.batches();
 		for (int i = 0; i < batches.size(); i++) {
 			ServerPlayNetworking.send(player, new MobSpawnsPayload(i == 0, i == batches.size() - 1, batches.get(i)));
 		}
-		Mobs.LOGGER.info("Sent {} spawn entries in {} payloads to {}", rows.size(), batches.size(), player.getGameProfile().getName());
+		Mobs.LOGGER.info("Sent {} spawn entries in {} payloads to {}", encoded.rows(), batches.size(), player.getGameProfile().getName());
+	}
+
+	/** Drops the encoded batches: end of a data pack reload and server stop. */
+	public static void invalidate() {
+		ENCODED.clear();
 	}
 
 	/** Every spawn entry of every biome of the registry, in biome and spawn group order. */

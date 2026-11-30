@@ -18,6 +18,8 @@ public class MobsContent {
 	public static void init() {
 		MobsServer.registerPayloads();
 		ServerLifecycleEvents.SYNC_DATA_PACK_CONTENTS.register(MobsServer::onSyncDataPackContents);
+		ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resourceManager, success) -> MobsServer.invalidate());
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> MobsServer.invalidate());
 	}
 
 	/** Client only, called when the module is enabled. */
