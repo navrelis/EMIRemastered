@@ -71,6 +71,25 @@ public final class WorldBound<W, V> {
 		}
 	}
 
+	/**
+	 * Client tick: drops every value once when there is no world but something is still held. The disconnect event can
+	 * run on the network thread while the world is still set, and a frame drawn after it makes a value again.
+	 *
+	 * @return whether values were dropped
+	 */
+	public static boolean releaseIfNoWorld(@Nullable Object world) {
+		if (world != null) {
+			return false;
+		}
+		synchronized (LIVE) {
+			if (LIVE.isEmpty()) {
+				return false;
+			}
+			releaseAll();
+			return true;
+		}
+	}
+
 	/** Number of instances that hold a value or a failure (tests). */
 	static int liveCount() {
 		synchronized (LIVE) {

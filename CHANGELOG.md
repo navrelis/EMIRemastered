@@ -3,7 +3,9 @@
 ### Fixes
 * Mob pictures (mob loot pages, mob pages and the mob stacks in the index) no longer keep the old world in memory after
   you change dimension. EMI lets go of these mobs when the world changes or you disconnect, and makes them again for the
-  new world when they are drawn. They look and behave the same.
+  new world when they are drawn. They look and behave the same. After a disconnect EMI checks again once the world is
+  gone, so a picture drawn during the disconnect is not kept either. The villager on the profession pages is released
+  the same way; before, it kept the old world after a disconnect until the next join.
 * The server now builds the mob spawn data that it sends to players once, and sends the same data to every player who
   joins. It builds it again after a data pack reload (`/reload`) and forgets it when the server stops. Players get the
   same data as before.

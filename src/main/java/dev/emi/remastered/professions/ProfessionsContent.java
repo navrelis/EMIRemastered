@@ -10,7 +10,6 @@ import dev.emi.remastered.info.api.ItemInfoRegistry;
 import dev.emi.remastered.professions.trade.TradeCollector;
 import dev.emi.remastered.professions.trade.TradeEntry;
 import dev.emi.remastered.professions.trade.TradeRecipe;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
@@ -30,7 +29,6 @@ public class ProfessionsContent {
 	}
 
 	public static void initClient() {
-		ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, world) -> VillagerPreview.clear());
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> TradeInfoProvider.clear());
 	}
 

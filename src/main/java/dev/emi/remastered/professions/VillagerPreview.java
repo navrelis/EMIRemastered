@@ -5,41 +5,30 @@ import org.joml.Quaternionf;
 import com.mojang.blaze3d.systems.RenderSystem;
 
 import dev.emi.emi.runtime.EmiLog;
+import dev.emi.remastered.runtime.WorldBound;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.passive.VillagerEntity;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.village.VillagerProfession;
+import net.minecraft.world.World;
 
 /**
  * Renders a shared, never spawned villager entity wearing a given profession.
  */
 public class VillagerPreview {
-	private static VillagerEntity villager;
+	/** The shared villager of the current client world, dropped with the other preview entities (see {@link WorldBound}). */
+	private static final WorldBound<World, VillagerEntity> VILLAGER = new WorldBound<>(EntityType.VILLAGER::create, VillagerEntity::getWorld, null);
 	private static boolean failed;
 
-	/**
-	 * Drops the cached entity, it belongs to the client world it was created in.
-	 */
-	public static void clear() {
-		villager = null;
-	}
-
 	private static VillagerEntity get(VillagerProfession profession) {
-		ClientWorld world = MinecraftClient.getInstance().world;
-		if (world == null) {
+		VillagerEntity villager = VILLAGER.get(MinecraftClient.getInstance().world);
+		if (villager == null) {
 			return null;
-		}
-		if (villager == null || villager.getWorld() != world) {
-			villager = EntityType.VILLAGER.create(world);
-			if (villager == null) {
-				return null;
-			}
 		}
 		villager.setVillagerData(villager.getVillagerData().withProfession(profession));
 		return villager;

@@ -1,6 +1,7 @@
 package dev.emi.remastered.runtime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -116,6 +117,43 @@ class WorldBoundTest {
 		assertNull(throwing.get(world));
 		assertNull(giveNull.get(world));
 		assertEquals(4, tries.get());
+	}
+
+	/** Remote disconnect: DISCONNECT on the network thread, a frame while the world is still set, then the world goes. */
+	@Test
+	void tickWithoutWorldReleasesWhatAFrameMadeAfterDisconnect() throws InterruptedException {
+		World world = new World();
+		WeakReference<World> ref = new WeakReference<>(world);
+		WorldBound<World, Value> bound = bound(null);
+		bound.get(world);
+		WorldBound.releaseAll(); // DISCONNECT
+		Value again = bound.get(world); // a frame drawn before the client drops the world
+		assertSame(world, again.world());
+		assertEquals(2, made.get());
+		// ticks while the world is in use change nothing
+		assertFalse(WorldBound.releaseIfNoWorld(world));
+		assertSame(again, bound.get(world));
+		// the world is gone: the first tick releases, the next ones find nothing to do
+		assertTrue(WorldBound.releaseIfNoWorld(null));
+		assertEquals(0, WorldBound.liveCount());
+		assertFalse(WorldBound.releaseIfNoWorld(null));
+		// a frame without a world keeps nothing and makes nothing
+		assertNull(bound.get(null));
+		assertFalse(WorldBound.releaseIfNoWorld(null));
+		again = null;
+		world = null;
+		for (int i = 0; i < 50 && ref.get() != null; i++) {
+			System.gc();
+			Thread.sleep(10);
+		}
+		assertNull(ref.get(), "the old world is still reachable");
+		// the next world works as before
+		World next = new World();
+		Value inNext = bound.get(next);
+		assertSame(next, inNext.world());
+		assertSame(inNext, bound.get(next));
+		assertFalse(WorldBound.releaseIfNoWorld(next));
+		assertEquals(3, made.get());
 	}
 
 	@Test

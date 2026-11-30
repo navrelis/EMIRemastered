@@ -8,6 +8,7 @@ import dev.emi.remastered.module.Modules;
 import dev.emi.remastered.runtime.WorldBound;
 import dev.emi.remastered.theme.TextColors;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 
@@ -23,6 +24,8 @@ public class EmiRemasteredClient implements ClientModInitializer {
 		// preview entities (mob pictures of loot and mob pages) belong to one client world; let go of it when it is left
 		ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, world) -> WorldBound.releaseAll());
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> WorldBound.releaseAll());
+		// DISCONNECT can run on the network thread before the world is gone; the tick after it is gone releases again
+		ClientTickEvents.END_CLIENT_TICK.register(client -> WorldBound.releaseIfNoWorld(client.world));
 		List<String> enabled = new ArrayList<>();
 		List<String> disabled = new ArrayList<>();
 		for (Module module : Modules.all()) {
