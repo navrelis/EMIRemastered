@@ -5,8 +5,11 @@ import java.util.List;
 
 import dev.emi.remastered.module.Module;
 import dev.emi.remastered.module.Modules;
+import dev.emi.remastered.runtime.WorldBound;
 import dev.emi.remastered.theme.TextColors;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 
 /**
  * Client entrypoint (fabric.mod.json {@code client}, after EMI's {@code EmiClientFabric}, which loads emi.css).
@@ -17,6 +20,9 @@ public class EmiRemasteredClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		TextColors.register();
+		// preview entities (mob pictures of loot and mob pages) belong to one client world; let go of it when it is left
+		ClientWorldEvents.AFTER_CLIENT_WORLD_CHANGE.register((client, world) -> WorldBound.releaseAll());
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> WorldBound.releaseAll());
 		List<String> enabled = new ArrayList<>();
 		List<String> disabled = new ArrayList<>();
 		for (Module module : Modules.all()) {

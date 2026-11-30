@@ -6,6 +6,7 @@ import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.remastered.loot.EMILoot;
 import dev.emi.remastered.loot.client.ClientResourceData;
 import dev.emi.remastered.loot.util.LText;
+import dev.emi.remastered.runtime.WorldBound;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.Mouse;
 import net.minecraft.client.gui.DrawContext;
@@ -17,6 +18,7 @@ import net.minecraft.client.render.entity.EntityRenderDispatcher;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.ComponentChanges;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
@@ -24,6 +26,7 @@ import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Util;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.world.World;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
@@ -31,52 +34,85 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 @SuppressWarnings("deprecation")
 public class EntityEmiStack extends EmiStack {
-    private final @Nullable Entity entity;
+    /**
+     * The entity that is drawn, made for the current client world and dropped on a world change or disconnect (see
+     * {@link WorldBound}), so that the stack never keeps an old world; null if no entity could be made at all.
+     */
+    private final @Nullable WorldBound<World, Entity> preview;
+    private final @Nullable EntityType<?> type;
+    private final @Nullable Text name;
     private final EntityRenderContext ctx;
 
-    protected EntityEmiStack(@Nullable Entity entity) {
-        this(entity, 8.0);
-    }
-
-    private EntityEmiStack(@Nullable Entity entity, EntityRenderContext ctx) {
-        this.entity = entity;
+    private EntityEmiStack(@Nullable WorldBound<World, Entity> preview, @Nullable EntityType<?> type, @Nullable Text name, EntityRenderContext ctx) {
+        this.preview = preview;
+        this.type = type;
+        this.name = name;
         this.ctx = ctx;
     }
 
-    protected EntityEmiStack(@Nullable Entity entity, double scale) {
-        this.entity = entity;
+    /**
+     * @param entity a just made entity, used for its type, name and transform; it is kept only when made on the render
+     *               thread, since the world may change while other threads work
+     * @param setup  what was done to the entity after it was made (size, colour); done again to every entity made later
+     */
+    private EntityEmiStack(@Nullable Entity entity, Consumer<Entity> setup, double scale) {
+        this(preview(entity, setup), entity == null ? null : entity.getType(), entity == null ? null : entity.getName(), context(entity, scale));
+    }
+
+    private static EntityRenderContext context(@Nullable Entity entity, double scale) {
         if (entity != null) {
             boolean hasTransform = ClientResourceData.MOB_ROTATIONS.containsKey(entity.getType());
             Vector3f transform = new Vector3f(ClientResourceData.MOB_ROTATIONS.getOrDefault(entity.getType(), new Vector3f(0, 0, 0))).mul(0.017453292F);
-            ctx = new EntityRenderContext(scale, hasTransform, transform);
+            return new EntityRenderContext(scale, hasTransform, transform);
         } else {
-            ctx = new EntityRenderContext(scale, false, new Vector3f(0, 0, 0));
+            return new EntityRenderContext(scale, false, new Vector3f(0, 0, 0));
         }
     }
 
-    public static EntityEmiStack of(@Nullable Entity entity) {
-        return new EntityEmiStack(entity);
+    private static @Nullable WorldBound<World, Entity> preview(@Nullable Entity entity, Consumer<Entity> setup) {
+        if (entity == null) {
+            return null;
+        }
+        EntityType<?> type = entity.getType();
+        return new WorldBound<>(world -> {
+            try {
+                Entity made = type.create(world);
+                if (made != null) {
+                    setup.accept(made);
+                }
+                return made;
+            } catch (RuntimeException e) {
+                EMILoot.LOGGER.warn("Could not create {} for its picture: {}", Registries.ENTITY_TYPE.getId(type), e.toString());
+                return null;
+            }
+        }, Entity::getWorld, MinecraftClient.getInstance().isOnThread() ? entity : null);
     }
 
-    public static EntityEmiStack ofScaled(@Nullable Entity entity, double scale) {
-        return new EntityEmiStack(entity, scale);
+    public static EntityEmiStack of(@Nullable Entity entity, Consumer<Entity> setup) {
+        return new EntityEmiStack(entity, setup, 8.0);
+    }
+
+    public static EntityEmiStack ofScaled(@Nullable Entity entity, Consumer<Entity> setup, double scale) {
+        return new EntityEmiStack(entity, setup, scale);
     }
 
     /**
      * A stack that renders the entity at the given scale (pixels per block) with its origin moved from the middle of the
      * 16x16 stack area by the offsets (pixels), for example to centre a measured entity.
      */
-    public static EntityEmiStack ofFitted(Entity entity, double scale, double offsetX, double offsetY) {
-        EntityEmiStack stack = new EntityEmiStack(entity, scale);
-        return new EntityEmiStack(entity, new EntityRenderContext(scale, stack.ctx.hasTransform, stack.ctx.transform, true, offsetX, offsetY));
+    public static EntityEmiStack ofFitted(Entity entity, Consumer<Entity> setup, double scale, double offsetX, double offsetY) {
+        EntityRenderContext base = context(entity, scale);
+        return new EntityEmiStack(preview(entity, setup), entity.getType(), entity.getName(),
+            new EntityRenderContext(scale, base.hasTransform, base.transform, true, offsetX, offsetY));
     }
 
     @Override
     public EmiStack copy() {
-        EntityEmiStack stack = new EntityEmiStack(entity, ctx);
+        EntityEmiStack stack = new EntityEmiStack(preview, type, name, ctx);
         stack.setRemainder(getRemainder().copy());
         stack.comparison = comparison;
         return stack;
@@ -84,12 +120,13 @@ public class EntityEmiStack extends EmiStack {
 
     @Override
     public boolean isEmpty() {
-        return entity == null;
+        return preview == null;
     }
 
     @Override
     public void render(DrawContext matrices, int x, int y, float delta, int flags) {
         try {
+            Entity entity = preview == null ? null : preview.get(MinecraftClient.getInstance().world);
             if (entity != null) {
                 if (entity instanceof LivingEntity living && ctx.centered)
                     renderEntity(matrices.getMatrices(), (int) Math.round(x + 8 + ctx.offsetX), (int) Math.round(y + 8 + ctx.offsetY), ctx, living);
@@ -113,13 +150,13 @@ public class EntityEmiStack extends EmiStack {
 
     @Override
     public Object getKey() {
-        return entity;
+        return preview;
     }
 
     @Override
     public Identifier getId() {
-        if (entity == null) throw new RuntimeException("Entity is null");
-        return Registries.ENTITY_TYPE.getId(entity.getType());
+        if (type == null) throw new RuntimeException("Entity is null");
+        return Registries.ENTITY_TYPE.getId(type);
     }
 
     @Override
@@ -130,9 +167,9 @@ public class EntityEmiStack extends EmiStack {
     @Override
     public List<TooltipComponent> getTooltip() {
         List<TooltipComponent> list = new ArrayList<>();
-        if (entity != null) {
+        if (type != null) {
             list.addAll(getTooltipText().stream().map(Text::asOrderedText).map(TooltipComponent::of).toList());
-            EmiTooltipComponents.appendModName(list, Registries.ENTITY_TYPE.getId(entity.getType()).getNamespace());
+            EmiTooltipComponents.appendModName(list, Registries.ENTITY_TYPE.getId(type).getNamespace());
             if (!getRemainder().isEmpty()) {
                 list.add(EmiTooltipComponents.getRemainderTooltipComponent(this));
             }
@@ -142,7 +179,7 @@ public class EntityEmiStack extends EmiStack {
 
     @Override
     public Text getName() {
-        return entity != null ? entity.getName() : LText.literal("yet another missingno");
+        return name != null ? name : LText.literal("yet another missingno");
     }
 
     static void renderEntity(MatrixStack matrices, int x, int y, EntityRenderContext ctx, LivingEntity entity) {

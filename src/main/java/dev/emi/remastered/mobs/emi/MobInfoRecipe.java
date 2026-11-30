@@ -2,6 +2,7 @@ package dev.emi.remastered.mobs.emi;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
@@ -65,6 +66,12 @@ public class MobInfoRecipe implements EmiRecipe {
 	private static final int TOOLTIP_LIMIT = 28;
 	/** Side of the square the mob is fitted into, inside the 26x26 portrait slot. */
 	private static final int PORTRAIT_BOX = 22;
+	/** Done to every portrait entity right after it is made; slimes are drawn at size 5. */
+	static final Consumer<Entity> PORTRAIT_SETUP = entity -> {
+		if (entity instanceof SlimeEntity slime) {
+			slime.setSize(5, false);
+		}
+	};
 	private static final int TEXT = 0x404040;
 	private static final int TEXT_DARK = 0x202020;
 	private static final int TEXT_LIGHT = 0x6A6A6A;
@@ -213,10 +220,8 @@ public class MobInfoRecipe implements EmiRecipe {
 			widgets.addSlot(EmiStack.EMPTY, 0, 0).large(true);
 			return;
 		}
-		if (entity instanceof SlimeEntity slime) {
-			// resize first so the bounding box used for the scale below is the one that gets rendered
-			slime.setSize(5, false);
-		}
+		// resize first so the bounding box used for the scale below is the one that gets rendered
+		PORTRAIT_SETUP.accept(entity);
 		EmiStack fitted = fitted(entity, PORTRAIT_BOX);
 		if (fitted != null) {
 			widgets.addSlot(fitted, 0, 0).large(true);
@@ -231,7 +236,7 @@ public class MobInfoRecipe implements EmiRecipe {
 		if (ClientResourceData.MOB_SCALES.containsKey(type)) {
 			scale *= ClientResourceData.MOB_SCALES.getOrDefault(type, 1.0f);
 		}
-		EmiStack stack = EntityEmiStack.ofScaled(entity, scale);
+		EmiStack stack = EntityEmiStack.ofScaled(entity, PORTRAIT_SETUP, scale);
 		if (!ClientResourceData.MOB_OFFSETS.containsKey(type)) {
 			widgets.addSlot(stack, 0, 0).large(true);
 		} else {
@@ -244,7 +249,8 @@ public class MobInfoRecipe implements EmiRecipe {
 
 	/**
 	 * The mob scaled and centred by what its model really renders (a bat is drawn far smaller than its hit box), so
-	 * that small and large mobs fill the portrait box alike. Null if it could not be measured.
+	 * that small and large mobs fill the portrait box alike. Null if it could not be measured. The entity must have had
+	 * {@link #PORTRAIT_SETUP}.
 	 */
 	static @Nullable EmiStack fitted(Entity entity, int box) {
 		if (!(entity instanceof LivingEntity living)) {
@@ -260,7 +266,7 @@ public class MobInfoRecipe implements EmiRecipe {
 		double centre = (bounds.minX() + bounds.maxX()) / 2.0;
 		double reach = Math.hypot(bounds.width(), bounds.depth()) / 2.0;
 		PortraitFit fit = PortraitFit.of(centre - reach, bounds.minY(), centre + reach, bounds.maxY(), box);
-		return fit == null ? null : EntityEmiStack.ofFitted(entity, fit.scale(), fit.offsetX(), fit.offsetY());
+		return fit == null ? null : EntityEmiStack.ofFitted(entity, PORTRAIT_SETUP, fit.scale(), fit.offsetX(), fit.offsetY());
 	}
 
 	private void addStats(WidgetHolder widgets) {

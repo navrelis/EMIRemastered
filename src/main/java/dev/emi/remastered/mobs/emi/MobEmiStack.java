@@ -19,7 +19,6 @@ import net.minecraft.component.ComponentChanges;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.attribute.DefaultAttributeRegistry;
-import net.minecraft.entity.mob.SlimeEntity;
 import net.minecraft.item.Items;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
@@ -100,8 +99,8 @@ public class MobEmiStack extends EmiStack {
 			portrait.built = true;
 			try {
 				Entity entity = type.create(client.world);
-				if (entity instanceof SlimeEntity slime) {
-					slime.setSize(5, false);
+				if (entity != null) {
+					MobInfoRecipe.PORTRAIT_SETUP.accept(entity);
 				}
 				portrait.stack = entity == null ? null : MobInfoRecipe.fitted(entity, ICON_BOX);
 			} catch (RuntimeException e) {

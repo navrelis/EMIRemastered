@@ -43,6 +43,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 public class MobLootRecipe implements EmiRecipe, SourceLabels {
 
@@ -52,11 +53,7 @@ public class MobLootRecipe implements EmiRecipe, SourceLabels {
     public MobLootRecipe(MobLootRecipeData data) {
         this.lootId = data.loot.id;
 
-        if (data.entity != null) {
-            inputStack = EntityEmiStack.ofScaled(data.entity, data.scale);
-        } else {
-            inputStack = EmiStack.EMPTY;
-        }
+        inputStack = data.entityStack;
 
         List<EmiStack> list = new ArrayList<>();
         data.loot.builtItems.forEach((builtPool)-> {
@@ -75,10 +72,10 @@ public class MobLootRecipe implements EmiRecipe, SourceLabels {
 
         this.egg = data.spawnEggItem != null ? EmiStack.of(data.spawnEggItem) : null;
         // the mob stack of the mobs module is an input too: a mob whose spawn egg is not in the index is found through it
-        this.mobStack = data.entity != null && Modules.MOBS.isEnabled() ? MobEmiStack.of(data.entity.getType()) : EmiStack.EMPTY;
+        this.mobStack = data.type != null && Modules.MOBS.isEnabled() ? MobEmiStack.of(data.type) : EmiStack.EMPTY;
         this.lootStack = new MobLootEmiStack(lootId);
         this.name = data.name;
-        this.type = data.entity != null ? data.entity.getType() : null;
+        this.type = data.type;
     }
 
     private final Identifier lootId;
@@ -304,7 +301,11 @@ public class MobLootRecipe implements EmiRecipe, SourceLabels {
         return EmiRecipe.super.hideCraftable();
     }
 
-    public record MobLootRecipeData(ClientMobLootTable loot, SpawnEggItem spawnEggItem, Entity entity, double scale, TrimmedTitle name) {
+    /**
+     * @param type        the mob, null if no entity of it could be made
+     * @param entityStack the mob as drawn; it does not keep the entity it was measured with (see {@link EntityEmiStack})
+     */
+    public record MobLootRecipeData(ClientMobLootTable loot, SpawnEggItem spawnEggItem, @Nullable EntityType<?> type, EmiStack entityStack, TrimmedTitle name) {
 
         public static MobLootRecipeData of(ClientMobLootTable loot) {
             loot.build(MinecraftClient.getInstance().world, Blocks.AIR);
@@ -312,6 +313,17 @@ public class MobLootRecipe implements EmiRecipe, SourceLabels {
             EntityType<?> type = Registries.ENTITY_TYPE.get(mobId);
             SpawnEggItem eggItem = SpawnEggItem.forEntity(type);
             MinecraftClient client = MinecraftClient.getInstance();
+            DyeColor sheepColor = Objects.equals(loot.color, "") ? null : DyeColor.byName(loot.color, DyeColor.WHITE);
+            // done to this entity and again to each one made later for drawing
+            Consumer<Entity> setup = e -> {
+                if (e instanceof SlimeEntity slime) {
+                    // resize first so the bounding box used for the scale below is the one that gets rendered
+                    slime.setSize(5, false);
+                }
+                if (sheepColor != null && e instanceof SheepEntity sheep) {
+                    sheep.setColor(sheepColor);
+                }
+            };
             Entity entity = null;
             try {
                  entity = type.create(client.world);
@@ -321,20 +333,15 @@ public class MobLootRecipe implements EmiRecipe, SourceLabels {
             Text rawTitle;
             double scale = 0.125;
             if (entity != null) {
-                if (entity instanceof SlimeEntity) {
-                    // resize first so the bounding box used for the scale below is the one that gets rendered
-                    ((SlimeEntity)entity).setSize(5, false);
-                }
+                setup.accept(entity);
                 Box box = entity.getBoundingBox();
                 double len = box.getAverageSideLength();
                 if (len > 1.05) {
                     len = (len + Math.sqrt(len))/2.0;
                 }
-                if (entity instanceof SheepEntity && !Objects.equals(loot.color, "")) {
-                    DyeColor color = DyeColor.byName(loot.color, DyeColor.WHITE);
-                    MutableText colorName = LText.translatable("color.minecraft." + color.getName());
+                if (entity instanceof SheepEntity && sheepColor != null) {
+                    MutableText colorName = LText.translatable("color.minecraft." + sheepColor.getName());
                     rawTitle = LText.translatable("emi_loot.color_name", colorName, entity.getName());
-                    ((SheepEntity)entity).setColor(color);
 
                 } else {
                     rawTitle = entity.getName();
@@ -347,7 +354,8 @@ public class MobLootRecipe implements EmiRecipe, SourceLabels {
                 rawTitle = LText.translatable("emi_loot.missing_entity");
             }
             TrimmedTitle name = TrimmedTitle.of(rawTitle, (LootSettings.isTooltipStyle() ? 138 : 158) - ((eggItem != null) ? 49 : 30));
-            return new MobLootRecipeData(loot, eggItem, entity, scale, name);
+            EmiStack entityStack = entity != null ? EntityEmiStack.ofScaled(entity, setup, scale) : EmiStack.EMPTY;
+            return new MobLootRecipeData(loot, eggItem, entity != null ? entity.getType() : null, entityStack, name);
         }
 
     }
