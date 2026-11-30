@@ -188,7 +188,7 @@ Most of the code is MIT. The ores module (from EMI Ores by Abbie) is LGPL-3.0-on
 
 ## Upload checklist (for the owner, not part of the page text)
 
-- File: `build/libs/EMIRemastered-1.21.1-2.1.0-Fabric.jar` (name `EMIRemastered-1.21.1-2.1.0-Fabric.jar`, version `2.1.0+1.21.1`).
+- File: `build/libs/EMIRemastered-1.21.1-2.1.1-Fabric.jar` (name `EMIRemastered-1.21.1-2.1.1-Fabric.jar`, version `2.1.1+1.21.1`).
 - Project name: "EMI Remastered" (CurseForge asks for no version numbers or class names in the name). Logo: `docs/logo/icon.png` (400x400 PNG, the size CurseForge asks for). Banner in the description: `docs/logo/banner.png`.
 - Game version: 1.21.1. Loader: Fabric. Java: 21. Environment: client and server (`fabric.mod.json` has `environment: *`).
 - Release type: Release (CurseForge syncs only Release files to the app by default and needs at least one).

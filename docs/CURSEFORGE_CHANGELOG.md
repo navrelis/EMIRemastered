@@ -1,9 +1,15 @@
 <!-- Paste everything below this line into the CurseForge file changelog (Markdown editor). -->
-## EMI Remastered 2.1.0 for Minecraft 1.21.1 (Fabric)
+## EMI Remastered 2.1.1 for Minecraft 1.21.1 (Fabric)
 
 **Important: remove the jars of EMI and of the seven merged add-ons before you install this mod. A leftover jar stops the game at start-up. Requires Fabric API, Fabric Loader 0.16.14 or newer and Java 21.**
 
-This file also contains everything from 2.0.0. It is listed below, so you can use it as a first install.
+This file also contains everything from 2.1.0 and 2.0.0. It is listed below, so you can use it as a first install.
+
+### Fixes
+- Mob pictures (mob loot pages, mob pages and the mob stacks in the index) no longer keep the old world in memory after you change dimension. EMI lets go of these mobs when the world changes or you disconnect, and makes them again for the new world when they are drawn. They look and behave the same.
+- The server now builds the mob spawn data that it sends to players once, and sends the same data to every player who joins. It builds it again after a data pack reload (`/reload`) and forgets it when the server stops. Players get the same data as before.
+
+## 2.1.0
 
 ### New
 - Resource packs can now change the colour of EMI's panel text. If a pack recolours EMI's panels to a dark colour, the dark grey text is hard to read, and the pack can now make it light. Without such a pack nothing looks different.
