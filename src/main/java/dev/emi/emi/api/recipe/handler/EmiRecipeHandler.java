@@ -57,7 +57,12 @@ public interface EmiRecipeHandler<T extends ScreenHandler> {
 		if (canCraft(recipe, context)) {
 			return List.of();
 		} else {
-			return List.of(TooltipComponent.of(EmiPort.ordered(NOT_ENOUGH_INGREDIENTS)));
+			List<TooltipComponent> list = new java.util.ArrayList<>();
+			list.add(TooltipComponent.of(EmiPort.ordered(NOT_ENOUGH_INGREDIENTS)));
+			for (Text line : context.getInventory().getMissingLines(recipe)) {
+				list.add(TooltipComponent.of(EmiPort.ordered(line)));
+			}
+			return list;
 		}
 	}
 

@@ -165,6 +165,28 @@ public class EmiPlayerInventory {
 		return states;
 	}
 
+	/** One line per missing ingredient, "- Name x3", identical names added up. */
+	public List<net.minecraft.text.Text> getMissingLines(EmiRecipe recipe) {
+		List<Boolean> states = getCraftAvailability(recipe);
+		List<EmiIngredient> inputs = recipe.getInputs();
+		Map<String, Long> counts = new java.util.LinkedHashMap<>();
+		Map<String, net.minecraft.text.Text> names = new java.util.HashMap<>();
+		for (int i = 0; i < states.size() && i < inputs.size(); i++) {
+			EmiIngredient ing = inputs.get(i);
+			if (states.get(i) || ing.isEmpty()) {
+				continue;
+			}
+			net.minecraft.text.Text name = ing.getEmiStacks().get(0).getName();
+			String key = name.getString();
+			names.putIfAbsent(key, name);
+			counts.merge(key, ing.getAmount(), Long::sum);
+		}
+		List<net.minecraft.text.Text> lines = Lists.newArrayList();
+		counts.forEach((k, n) -> lines.add(EmiPort.literal("- ").append(names.get(k).copy()).append(EmiPort.literal(" x" + n))
+			.formatted(net.minecraft.util.Formatting.RED)));
+		return lines;
+	}
+
 	public boolean canCraft(EmiRecipe recipe) {
 		return canCraft(recipe, 1);
 	}
