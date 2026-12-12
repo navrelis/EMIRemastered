@@ -305,6 +305,7 @@
   "emi.search_config": "Konfiguration durchsuchen",
   "emi.delete_stack": "§cGehaltenen Stack löschen",
   "emi.inapplicable": "Aktuelle Werkbank unterstützt das Rezept nicht",
+  "emi.missing_more": "... und %s weitere",
   "emi.not_enough_ingredients": "Es fehlen Zutaten",
   "emi.too_small": "Das Rezept passt nicht in dieses Herstellungsgitter",
   "emi.favorite_recipe": "Drücke %s um das Rezept als Favorit zu markieren",

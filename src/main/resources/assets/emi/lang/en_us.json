@@ -211,6 +211,7 @@
   "emi.search_config": "Search config...",
   "emi.delete_stack": "§cDelete held stack",
   "emi.inapplicable": "Current workstation does not support recipe",
+  "emi.missing_more": "... and %s more",
   "emi.not_enough_ingredients": "Not enough ingredients to craft",
   "emi.too_small": "Crafting grid too small to fit ingredients",
   "emi.favorite_recipe": "Press %s to favorite recipe",

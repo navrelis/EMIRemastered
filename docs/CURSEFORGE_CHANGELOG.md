@@ -1,9 +1,14 @@
 <!-- Paste everything below this line into the CurseForge file changelog (Markdown editor). -->
-## EMI Remastered 2.1.1 for Minecraft 1.21.1 (Fabric)
+## EMI Remastered 2.1.3 for Minecraft 1.21.1 (Fabric)
 
 **Important: remove the jars of EMI and of the seven merged add-ons before you install this mod. A leftover jar stops the game at start-up. Requires Fabric API, Fabric Loader 0.16.14 or newer and Java 21.**
 
-This file also contains everything from 2.1.0 and 2.0.0. It is listed below, so you can use it as a first install.
+This file also contains everything from 2.1.1, 2.1.0 and 2.0.0. It is listed below, so you can use it as a first install.
+
+### Fixes
+- When a recipe can't be filled, the tooltip of the + button now lists the missing ingredients and how many of each you need, below "Not enough ingredients to craft". Fluids are shown in your fluid unit, and a very long list ends with "... and N more".
+
+## 2.1.1
 
 ### Fixes
 - Mob pictures (mob loot pages, mob pages and the mob stacks in the index) no longer keep the old world in memory after you change dimension. EMI lets go of these mobs when the world changes or you disconnect, and makes them again for the new world when they are drawn. They look and behave the same. After a disconnect EMI checks again once the world is gone, so a picture drawn during the disconnect is not kept either. The villager on the profession pages is released the same way; before, it kept the old world after a disconnect until the next join.

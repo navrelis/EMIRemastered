@@ -13,6 +13,7 @@ import com.google.common.collect.Maps;
 import com.google.common.collect.Sets;
 
 import dev.emi.emi.EmiPort;
+import dev.emi.emi.EmiRenderHelper;
 import dev.emi.emi.api.EmiApi;
 import dev.emi.emi.api.recipe.handler.EmiCraftContext;
 import dev.emi.emi.api.recipe.handler.EmiRecipeHandler;
@@ -165,26 +166,45 @@ public class EmiPlayerInventory {
 		return states;
 	}
 
-	/** One line per missing ingredient, "- Name x3", identical names added up. */
+	private static final int MAX_MISSING_LINES = 10;
+
+	/** One line per missing ingredient, "- Name x3" (fluids in EMI's fluid unit), identical names added up, at most ten lines. */
 	public List<net.minecraft.text.Text> getMissingLines(EmiRecipe recipe) {
 		List<Boolean> states = getCraftAvailability(recipe);
 		List<EmiIngredient> inputs = recipe.getInputs();
 		Map<String, Long> counts = new java.util.LinkedHashMap<>();
-		Map<String, net.minecraft.text.Text> names = new java.util.HashMap<>();
+		Map<String, EmiStack> stacks = new java.util.HashMap<>();
 		for (int i = 0; i < states.size() && i < inputs.size(); i++) {
 			EmiIngredient ing = inputs.get(i);
-			if (states.get(i) || ing.isEmpty()) {
+			if (states.get(i) || ing.isEmpty() || ing.getEmiStacks().isEmpty()) {
 				continue;
 			}
-			net.minecraft.text.Text name = ing.getEmiStacks().get(0).getName();
-			String key = name.getString();
-			names.putIfAbsent(key, name);
+			EmiStack stack = ing.getEmiStacks().get(0);
+			String key = stack.getName().getString();
+			stacks.putIfAbsent(key, stack);
 			counts.merge(key, ing.getAmount(), Long::sum);
 		}
 		List<net.minecraft.text.Text> lines = Lists.newArrayList();
-		counts.forEach((k, n) -> lines.add(EmiPort.literal("- ").append(names.get(k).copy()).append(EmiPort.literal(" x" + n))
-			.formatted(net.minecraft.util.Formatting.RED)));
-		return lines;
+		counts.forEach((k, n) -> {
+			EmiStack stack = stacks.get(k);
+			net.minecraft.text.MutableText amount = stack.getKey() instanceof net.minecraft.fluid.Fluid
+				? EmiPort.literal(" ").append(EmiRenderHelper.getAmountText(stack, n.longValue()))
+				: EmiPort.literal(" x" + n);
+			lines.add(EmiPort.literal("- ").append(stack.getName().copy()).append(amount)
+				.formatted(net.minecraft.util.Formatting.RED));
+		});
+		return capLines(lines, MAX_MISSING_LINES, hidden -> EmiPort.translatable("emi.missing_more", hidden)
+			.formatted(net.minecraft.util.Formatting.RED));
+	}
+
+	/** The first {@code max} lines, followed by one summary line for the hidden rest. */
+	static <T> List<T> capLines(List<T> lines, int max, java.util.function.IntFunction<T> more) {
+		if (lines.size() <= max) {
+			return lines;
+		}
+		List<T> capped = Lists.newArrayList(lines.subList(0, max));
+		capped.add(more.apply(lines.size() - max));
+		return capped;
 	}
 
 	public boolean canCraft(EmiRecipe recipe) {

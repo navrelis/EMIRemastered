@@ -1,3 +1,10 @@
+## 2.1.3+1.21.1 (2026-12-12)
+
+### Fixes
+* When a recipe can't be filled, the tooltip of the fill button now lists the missing ingredients with their amounts
+  below "Not enough ingredients to craft". Fluids are shown in your fluid unit. After ten lines the rest is summed up
+  as "... and N more". For a tag ingredient the list names the first item of the tag.
+
 ## 2.1.1+1.21.1 (2026-11-30)
 
 ### Fixes
